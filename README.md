@@ -12,6 +12,10 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000/docs. Set `OPENAI_API_KEY` to enable the optional model-backed chat; without it, the API remains fully usable with deterministic responses.
 
+## Open in VS Code
+
+From the repository root, run `code .` (or open the folder through **File → Open Folder**).
+
 ## MVP endpoints
 
 - `POST /api/v1/resumes` and `POST /api/v1/jobs` accept JSON `{ "text": "..." }` (or multipart file uploads).
