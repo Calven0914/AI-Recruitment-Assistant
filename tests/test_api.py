@@ -46,3 +46,9 @@ def test_chat_uses_uploaded_document():
     response = client.post("/api/v1/chat", json={"message": "What does Kubernetes use?", "document_ids": [document["id"]]})
     assert response.status_code == 200
     assert response.json()["sources"] == ["Kubernetes notes"]
+
+
+def test_document_file_upload():
+    response = client.post("/api/v1/documents/upload", files={"file": ("notes.txt", b"Python and FastAPI notes", "text/plain")})
+    assert response.status_code == 201
+    assert response.json()["title"] == "notes.txt"

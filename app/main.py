@@ -111,15 +111,32 @@ def answer_interview(question_id: str, request: InterviewAnswerRequest):
     return InterviewFeedback(question_id=question.id, score=score, strengths=strengths, improvements=improvements, feedback=feedback)
 
 
+def _save_document(title: str, text: str) -> Document:
+    """Store a document and create searchable chunks."""
+    new_id = document_id()
+    chunks = split_into_chunks(text)
+    documents[new_id] = Document(id=new_id, title=title, chunk_count=len(chunks))
+    for number, chunk in enumerate(chunks):
+        document_chunks.append({"document_id": new_id, "title": title, "chunk_number": number, "chunk": chunk})
+    return documents[new_id]
+
+
 @app.post("/api/v1/documents", response_model=Document, status_code=201)
 def create_document(request: DocumentCreate):
-    """Save a document and prepare searchable chunks for it."""
-    new_id = document_id()
-    chunks = split_into_chunks(request.text)
-    documents[new_id] = Document(id=new_id, title=request.title, chunk_count=len(chunks))
-    for number, chunk in enumerate(chunks):
-        document_chunks.append({"document_id": new_id, "title": request.title, "chunk_number": number, "chunk": chunk})
-    return documents[new_id]
+    return _save_document(request.title, request.text)
+
+
+@app.post("/api/v1/documents/upload", response_model=Document, status_code=201)
+async def upload_document(file: UploadFile = File(...)):
+    """Accept a small text/PDF upload and add it to the knowledge base."""
+    # Limit uploads to 5 MB so one request cannot use excessive memory.
+    if file.content_type not in {"text/plain", "application/pdf", "application/octet-stream"}:
+        raise HTTPException(415, "Only text or PDF uploads are supported")
+    data = await file.read()
+    if len(data) > 5_000_000:
+        raise HTTPException(413, "File exceeds the 5 MB limit")
+    text = data.decode("utf-8", errors="ignore")
+    return _save_document(file.filename or "uploaded-document", text)
 
 
 @app.post("/api/v1/documents/search", response_model=list[DocumentSearchResult])
