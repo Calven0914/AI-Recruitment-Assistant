@@ -4,10 +4,11 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.schemas import ChatRequest, ChatResponse, InterviewAnswerRequest, InterviewFeedback, InterviewGenerateRequest, InterviewQuestion, MatchRequest, MatchResult, StoredText, TextPayload
+from app.schemas import ChatRequest, ChatResponse, Document, DocumentCreate, DocumentSearchRequest, DocumentSearchResult, InterviewAnswerRequest, InterviewFeedback, InterviewGenerateRequest, InterviewQuestion, MatchRequest, MatchResult, StoredText, TextPayload
 from app.services.analysis import compare, extract_skills
 from app.services.chat import conversation_id, respond
 from app.services.interview import evaluate, generate
+from app.services.rag import document_id, search, split_into_chunks
 
 app = FastAPI(title="AI Recruitment Assistant", version="0.1.0", description="Resume, job matching, and interview preparation API")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list or ["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -15,6 +16,8 @@ records: dict[str, StoredText] = {}
 matches: dict[str, MatchResult] = {}
 conversations: defaultdict[str, list[dict[str, str]]] = defaultdict(list)
 questions: dict[str, InterviewQuestion] = {}
+documents: dict[str, Document] = {}
+document_chunks: list[dict] = []
 
 
 @app.get("/health")
@@ -106,6 +109,23 @@ def answer_interview(question_id: str, request: InterviewAnswerRequest):
         raise HTTPException(404, "Interview question not found")
     score, strengths, improvements, feedback = evaluate(question.question, request.answer)
     return InterviewFeedback(question_id=question.id, score=score, strengths=strengths, improvements=improvements, feedback=feedback)
+
+
+@app.post("/api/v1/documents", response_model=Document, status_code=201)
+def create_document(request: DocumentCreate):
+    """Save a document and prepare searchable chunks for it."""
+    new_id = document_id()
+    chunks = split_into_chunks(request.text)
+    documents[new_id] = Document(id=new_id, title=request.title, chunk_count=len(chunks))
+    for number, chunk in enumerate(chunks):
+        document_chunks.append({"document_id": new_id, "title": request.title, "chunk_number": number, "chunk": chunk})
+    return documents[new_id]
+
+
+@app.post("/api/v1/documents/search", response_model=list[DocumentSearchResult])
+def search_documents(request: DocumentSearchRequest):
+    """Search uploaded notes using simple keyword overlap."""
+    return search(document_chunks, request.query, request.limit)
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)

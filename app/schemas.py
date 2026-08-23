@@ -73,3 +73,26 @@ class InterviewFeedback(BaseModel):
     strengths: list[str]
     improvements: list[str]
     feedback: str
+
+
+class DocumentCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class Document(BaseModel):
+    id: str
+    title: str
+    chunk_count: int
+
+
+class DocumentSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2_000)
+    limit: int = Field(default=3, ge=1, le=10)
+
+
+class DocumentSearchResult(BaseModel):
+    document_id: str
+    title: str
+    chunk: str
+    score: int

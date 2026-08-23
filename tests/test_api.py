@@ -30,3 +30,12 @@ def test_interview_generation_and_feedback():
     feedback = client.post(f"/api/v1/interview/{question['id']}/answer", json={"answer": "I would use validation, retries, and metrics."})
     assert feedback.status_code == 200
     assert 1 <= feedback.json()["score"] <= 10
+
+
+def test_document_chunking_and_search():
+    document = client.post("/api/v1/documents", json={"title": "AWS notes", "text": "AWS provides compute, storage, and databases. Kubernetes manages containers."})
+    assert document.status_code == 201
+    assert document.json()["chunk_count"] == 1
+    results = client.post("/api/v1/documents/search", json={"query": "Kubernetes containers"})
+    assert results.status_code == 200
+    assert results.json()[0]["title"] == "AWS notes"
