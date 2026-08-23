@@ -39,3 +39,10 @@ def test_document_chunking_and_search():
     results = client.post("/api/v1/documents/search", json={"query": "Kubernetes containers"})
     assert results.status_code == 200
     assert results.json()[0]["title"] == "AWS notes"
+
+
+def test_chat_uses_uploaded_document():
+    document = client.post("/api/v1/documents", json={"title": "Kubernetes notes", "text": "Kubernetes uses deployments to manage container replicas."}).json()
+    response = client.post("/api/v1/chat", json={"message": "What does Kubernetes use?", "document_ids": [document["id"]]})
+    assert response.status_code == 200
+    assert response.json()["sources"] == ["Kubernetes notes"]

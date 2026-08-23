@@ -41,6 +41,8 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10_000)
     conversation_id: str | None = None
     context: str | None = Field(default=None, max_length=20_000)
+    # Optional document IDs let chat search uploaded notes automatically.
+    document_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class ChatResponse(BaseModel):

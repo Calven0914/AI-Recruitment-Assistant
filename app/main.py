@@ -131,9 +131,17 @@ def search_documents(request: DocumentSearchRequest):
 @app.post("/api/v1/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     cid = request.conversation_id or conversation_id()
-    answer, intent = respond(request.message, request.context)
+    # Search selected documents before generating the response.
+    # This is the simple RAG flow: retrieve text, then pass it as context.
+    retrieved = search(document_chunks, request.message, limit=3)
+    if request.document_ids:
+        retrieved = [item for item in retrieved if item["document_id"] in request.document_ids]
+    retrieved_context = "\n".join(item["chunk"] for item in retrieved)
+    combined_context = "\n".join(value for value in (request.context, retrieved_context) if value)
+    answer, intent = respond(request.message, combined_context or None)
     conversations[cid].extend([{"role": "user", "content": request.message}, {"role": "assistant", "content": answer}])
-    return ChatResponse(conversation_id=cid, answer=answer, intent=intent, sources=[])
+    sources = list(dict.fromkeys(item["title"] for item in retrieved))
+    return ChatResponse(conversation_id=cid, answer=answer, intent=intent, sources=sources)
 
 
 @app.get("/api/v1/conversations/{cid}")
