@@ -20,3 +20,13 @@ def test_match_and_chat():
 
 def test_invalid_match_is_consistent():
     assert client.post("/api/v1/match", json={"resume_id": "x", "job_id": "y"}).status_code == 404
+
+
+def test_interview_generation_and_feedback():
+    job = client.post("/api/v1/jobs", json={"text": "Python backend and PostgreSQL", "title": "job"}).json()
+    generated = client.post("/api/v1/interview/generate", json={"job_id": job["id"], "categories": ["Backend"], "count": 1})
+    assert generated.status_code == 200
+    question = generated.json()[0]
+    feedback = client.post(f"/api/v1/interview/{question['id']}/answer", json={"answer": "I would use validation, retries, and metrics."})
+    assert feedback.status_code == 200
+    assert 1 <= feedback.json()["score"] <= 10

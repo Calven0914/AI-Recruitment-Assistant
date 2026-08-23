@@ -4,15 +4,17 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.schemas import ChatRequest, ChatResponse, MatchRequest, MatchResult, StoredText, TextPayload
+from app.schemas import ChatRequest, ChatResponse, InterviewAnswerRequest, InterviewFeedback, InterviewGenerateRequest, InterviewQuestion, MatchRequest, MatchResult, StoredText, TextPayload
 from app.services.analysis import compare, extract_skills
 from app.services.chat import conversation_id, respond
+from app.services.interview import evaluate, generate
 
 app = FastAPI(title="AI Recruitment Assistant", version="0.1.0", description="Resume, job matching, and interview preparation API")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list or ["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 records: dict[str, StoredText] = {}
 matches: dict[str, MatchResult] = {}
 conversations: defaultdict[str, list[dict[str, str]]] = defaultdict(list)
+questions: dict[str, InterviewQuestion] = {}
 
 
 @app.get("/health")
@@ -85,6 +87,25 @@ def match(request: MatchRequest):
 def get_match(match_id: str):
     if match_id not in matches: raise HTTPException(404, "Match not found")
     return matches[match_id]
+
+
+@app.post("/api/v1/interview/generate", response_model=list[InterviewQuestion])
+def generate_interview(request: InterviewGenerateRequest):
+    job = records.get(request.job_id)
+    if not job or job.kind != "job":
+        raise HTTPException(404, "Job not found")
+    generated = [InterviewQuestion(**item) for item in generate(job.id, job.text, request.categories, request.count)]
+    questions.update({item.id: item for item in generated})
+    return generated
+
+
+@app.post("/api/v1/interview/{question_id}/answer", response_model=InterviewFeedback)
+def answer_interview(question_id: str, request: InterviewAnswerRequest):
+    question = questions.get(question_id)
+    if not question:
+        raise HTTPException(404, "Interview question not found")
+    score, strengths, improvements, feedback = evaluate(question.question, request.answer)
+    return InterviewFeedback(question_id=question.id, score=score, strengths=strengths, improvements=improvements, feedback=feedback)
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)

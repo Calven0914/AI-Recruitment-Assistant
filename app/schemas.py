@@ -48,3 +48,28 @@ class ChatResponse(BaseModel):
     answer: str
     intent: Literal["general", "document"]
     sources: list[str] = []
+
+
+class InterviewGenerateRequest(BaseModel):
+    job_id: str
+    categories: list[str] | None = None
+    count: int = Field(default=5, ge=1, le=20)
+
+
+class InterviewQuestion(BaseModel):
+    id: str
+    job_id: str
+    category: str
+    question: str
+
+
+class InterviewAnswerRequest(BaseModel):
+    answer: str = Field(min_length=1, max_length=20_000)
+
+
+class InterviewFeedback(BaseModel):
+    question_id: str
+    score: int
+    strengths: list[str]
+    improvements: list[str]
+    feedback: str
