@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recruitment-api
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: recruitment-api}}
+  template:
+    metadata: {labels: {app: recruitment-api}}
+    spec:
+      containers:
+        - name: api
+          image: your-ecr-repository/ai-recruitment-assistant:latest
+          ports: [{containerPort: 8000}]
+          envFrom: [{configMapRef: {name: recruitment-config}}, {secretRef: {name: recruitment-secrets}}]
+          readinessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 5}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 15}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: recruitment-api}
+spec:
+  selector: {app: recruitment-api}
+  ports: [{port: 80, targetPort: 8000}]

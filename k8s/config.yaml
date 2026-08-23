@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: recruitment-config}
+data:
+  APP_ENV: production
+  CORS_ORIGINS: https://example.com
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: recruitment-secrets}
+type: Opaque
+stringData:
+  DATABASE_URL: postgresql+psycopg://user:password@postgres:5432/recruitment
+  OPENAI_API_KEY: replace-me
